@@ -8,7 +8,7 @@ English · [한국어](README.ko.md)
 
 ![TimeMachine backup timeline](assets/timemachine-cover.png)
 
-TimeMachine copies the `.mca` files of your Paper worlds into snapshots you can check. A snapshot is a plain directory: the copied region files, a manifest of every entry, a SHA-256 checksum list, and the world mapping needed to put the data back. Nothing is packed into a proprietary container, so a snapshot stays readable even without the plugin.
+TimeMachine copies the `.mca` region files and `.mcc` external chunk files of your Paper worlds into snapshots you can check. A snapshot is a plain directory: the copied region files, a manifest of every entry, a SHA-256 checksum list, and the world mapping needed to put the data back. Nothing is packed into a proprietary container, so a snapshot stays readable even without the plugin.
 
 The first unfiltered backup becomes a FULL baseline. Later backups store only the files that changed, forming a chain from that baseline. `/tmb verify` walks a chain back to its FULL base and re-checks sizes, hashes, manifests, and parent links, so "the backup exists" and "the backup restores" stay two separate questions you can answer before you need the answer.
 
@@ -22,7 +22,7 @@ TimeMachine is not a whole-server backup. It protects region, entity, and POI da
 
 | Item | Requirement |
 |---|---|
-| Server | Paper on the `26.2` API line. `plugin.yml` declares `api-version: '26.2'`; the plugin is built against `paper-api 26.2.build.111-stable`. |
+| Server | Paper 26.2 or 26.3. `plugin.yml` declares `api-version: '26.2'`; the plugin is built against `paper-api 26.3.build.273-stable`. |
 | Java | 25 or newer (compiled with `--release 25`). |
 | Client | None. Players install nothing. |
 | External dependencies | None. The SQLite JDBC driver is bundled in the JAR. |
@@ -35,6 +35,8 @@ Folia is not supported. Hot-reload tools such as PlugMan and Paper's reload comm
 1. Copy `Timemachine-<version>.jar` into the server's `plugins` directory.
 2. Start the server normally. TimeMachine creates `plugins/Timemachine/config.yml` with safe defaults and initializes its storage in the background.
 3. Wait until the console reports that TimeMachine is enabled. Until then, commands answer `TimeMachine storage is still initializing`.
+
+When upgrading from 0.5.0 or earlier, the next unfiltered backup creates a new FULL snapshot. Older snapshots can be checked with `restore verify`. If it reports a missing `.mcc` file, take a new FULL backup from the original world.
 
 No setup wizard, database server, or account is required.
 
@@ -68,7 +70,7 @@ Finish the drill on a test machine: stop a copy of the server, run the offline e
 
 ### What a backup covers
 
-For every **loaded** world that passes the world filter, TimeMachine scans three directories and copies `.mca` files only:
+For every **loaded** world that passes the world filter, TimeMachine scans three directories and copies `.mca` region files and `.mcc` external chunk files:
 
 - `region` — chunks and block entities
 - `entities` — entity data
@@ -136,10 +138,10 @@ Retention is disabled by default. When enabled it works on whole restore chains,
 Restore is never automatic and never online. Stop the server, then run the same JAR from the server root:
 
 ```text
-java -jar Timemachine-<version>.jar restore list [--limit <1-1000>]
-java -jar Timemachine-<version>.jar restore verify --snapshot <snapshotId>
-java -jar Timemachine-<version>.jar restore export --snapshot <snapshotId> --output <new-directory>
-java -jar Timemachine-<version>.jar version
+java -jar plugins/Timemachine-0.5.1.jar restore list [--limit <1-1000>]
+java -jar plugins/Timemachine-0.5.1.jar restore verify --snapshot <snapshotId>
+java -jar plugins/Timemachine-0.5.1.jar restore export --snapshot <snapshotId> --output <new-directory>
+java -jar plugins/Timemachine-0.5.1.jar version
 ```
 
 Options: `--store <dir>` for a non-default primary store (default `plugins/Timemachine/backups`, relative to the current directory), `--archive <dir>` repeated once per archive root, and `--lang en` or `--lang ko` anywhere in the command. Exit codes are `0` success, `1` I/O or runtime error, `2` usage error, `3` verification failure.
@@ -196,7 +198,7 @@ Command output, help, progress, diagnostics, retention results, and the offline 
 A new install writes only the settings most servers touch:
 
 ```yaml
-config-version: 7
+config-version: 8
 
 language: auto
 
@@ -272,7 +274,7 @@ The schema version is checked on open. A database written by a newer TimeMachine
 
 ### Network behavior
 
-TimeMachine performs no external network communication. It opens no sockets, contacts no remote service, sends no telemetry or analytics, and downloads nothing at runtime. There is no remote database: SQLite is a local file accessed through the driver bundled in the JAR. Nothing is uploaded anywhere — off-site copies are your own process.
+TimeMachine reports standard aggregate metrics to bStats, including reporting servers, concurrent players, and server and plugin version distributions. To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart the server. [TimeMachine statistics](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
 
 ## 7. Upgrading
 
@@ -291,11 +293,11 @@ An index written in the older v1 format, or one recovered from its `.bak` copy, 
 
 ## 8. Limitations and recovery boundaries
 
-**In scope:** `.mca` files under `region`, `entities`, and `poi`, for loaded worlds that pass the world filter.
+**In scope:** `.mca` and `.mcc` files under `region`, `entities`, and `poi`, for loaded worlds that pass the world filter.
 
 **Not backed up:** player data, `level.dat`, `session.lock`, world icons, datapacks, plugin data and configuration, server configuration, logs, JARs, or anything else on the server. Unloaded worlds are not backed up.
 
-**Not provided:** online or in-place restore, automatic world replacement, compression, encryption, deduplication, cloud or remote upload, webhooks, external monitoring, a GUI, Folia support, and hot reload.
+**Not provided:** online or in-place restore, automatic world replacement, compression, encryption, deduplication, cloud or remote upload, webhooks, a GUI, Folia support, and hot reload.
 
 **Recovery boundaries.** A verified chain tells you the snapshot data is internally consistent and complete relative to its FULL base. It does not tell you the world was consistent at the moment of copy, that the rest of the server is recoverable, or that the storage medium holding the snapshots is healthy. Restoring region data alone can leave a world inconsistent with the player data and `level.dat` you restore alongside it — plan those together. Keep at least one verified copy on separate hardware, off-site; TimeMachine writes to the paths you configure and does nothing to protect against losing the machine.
 

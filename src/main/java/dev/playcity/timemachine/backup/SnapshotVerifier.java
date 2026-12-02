@@ -56,6 +56,9 @@ final class SnapshotVerifier {
 
             String expectedBaseId = null;
             Set<String> visited = new LinkedHashSet<>();
+            // Traversal starts at the target. Its newest entry or deletion wins for each path.
+            Map<String, Path> restoredFiles = new LinkedHashMap<>();
+            Set<String> resolvedPaths = new LinkedHashSet<>();
             while (currentPath != null) {
                 Properties properties = loadProperties(currentPath.resolve(PROPERTIES_FILE));
                 String currentId = properties.getProperty("snapshot.id", "");
@@ -74,7 +77,7 @@ final class SnapshotVerifier {
                 }
 
                 snapshotsChecked++;
-                FileVerification fileVerification = verifyFiles(currentPath, properties);
+                FileVerification fileVerification = verifyFiles(currentPath, properties, restoredFiles, resolvedPaths);
                 filesChecked += fileVerification.filesChecked();
                 errors.addAll(fileVerification.errors());
 
@@ -113,8 +116,18 @@ final class SnapshotVerifier {
                     break;
                 }
             }
+            if (errors.isEmpty()) {
+                for (var entry : restoredFiles.entrySet()) {
+                    if (entry.getKey().endsWith(".mca")) {
+                        for (String missing : AnvilFile.missingCompanions(
+                                entry.getValue(), entry.getKey(), restoredFiles.keySet())) {
+                            errors.add(issue("verify.issue.missing_external_chunk", entry.getKey(), missing));
+                        }
+                    }
+                }
+            }
         } catch (Exception ex) {
-            errors.add(issue("verify.issue.failed", ex.getClass().getSimpleName()));
+            errors.add(issue("verify.issue.failed", ex.toString()));
         }
         Collections.reverse(targetToBaseChain);
         return new SnapshotStore.VerificationResult(
@@ -358,7 +371,9 @@ final class SnapshotVerifier {
         return Map.copyOf(mappings);
     }
 
-    private FileVerification verifyFiles(Path snapshotPath, Properties properties) throws IOException {
+    private FileVerification verifyFiles(
+            Path snapshotPath, Properties properties, Map<String, Path> restoredFiles, Set<String> resolvedPaths)
+            throws IOException {
         Path entriesPath = snapshotPath.resolve(ENTRIES_FILE);
         if (!isRegularFile(entriesPath)) {
             return new FileVerification(
@@ -433,6 +448,9 @@ final class SnapshotVerifier {
                         errors.add(issue("verify.issue.sha256_mismatch", parts[0]));
                         continue;
                     }
+                    if (resolvedPaths.add(relativePath)) {
+                        restoredFiles.put(relativePath, file);
+                    }
                     checked++;
                 } catch (NumberFormatException ex) {
                     errors.add(issue("verify.issue.invalid_size", parts[0]));
@@ -445,7 +463,7 @@ final class SnapshotVerifier {
             errors.add(issue("verify.issue.count_mismatch", ENTRIES_FILE, expectedCount, entriesSeen));
         }
         errors.addAll(verifyChecksumManifest(snapshotPath, expectedChecksums));
-        errors.addAll(verifyDeletions(snapshotPath, properties, expectedChecksums.keySet(), worldMappings));
+        errors.addAll(verifyDeletions(snapshotPath, properties, expectedChecksums.keySet(), worldMappings, resolvedPaths));
         if (!isRegularFile(snapshotPath.resolve(NOTES_FILE))) {
             errors.add(issue("verify.issue.missing_file", NOTES_FILE, snapshotPath));
         }
@@ -456,7 +474,8 @@ final class SnapshotVerifier {
             Path snapshotPath,
             Properties properties,
             Set<String> changedPaths,
-            Map<String, WorldMapping> worldMappings) throws IOException {
+            Map<String, WorldMapping> worldMappings,
+            Set<String> resolvedPaths) throws IOException {
         Path deletionsPath = snapshotPath.resolve(DELETIONS_FILE);
         if (!isRegularFile(deletionsPath)) {
             return List.of(issue("verify.issue.missing_file", DELETIONS_FILE, snapshotPath));
@@ -484,6 +503,7 @@ final class SnapshotVerifier {
                     continue;
                 }
                 String relativePath = parts[0];
+                resolvedPaths.add(relativePath);
                 validateEntryIdentity(parts, relativePath, worldMappings, errors);
                 if (resolvePortableRelative(validationRoot, relativePath) == null) {
                     errors.add(issue("verify.issue.deletion_escapes", parts[0]));
@@ -536,9 +556,7 @@ final class SnapshotVerifier {
             if (modifiedTime < 0L) {
                 throw new NumberFormatException("negative modified time");
             }
-            String expectedPath = "worlds/" + normalizedUuid + "/" + scope.directoryName()
-                    + "/r." + regionX + "." + regionZ + ".mca";
-            if (!expectedPath.equals(relativePath)) {
+            if (!AnvilFile.matches(relativePath, "worlds/" + normalizedUuid + "/" + scope.directoryName(), regionX, regionZ)) {
                 errors.add(issue("verify.issue.identity_path_mismatch", relativePath));
             }
         } catch (IllegalArgumentException ex) {

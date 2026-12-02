@@ -67,7 +67,7 @@ public record TimeMachineSettings(
         }
 
         ConfigurationSection databaseSection = config.getConfigurationSection("database");
-        boolean databaseEnabled = databaseSection == null || databaseSection.getBoolean("enabled", true);
+        boolean databaseEnabled = booleanSetting(config, "database.enabled", true);
         String tablePrefix = normalizeTablePrefix(databaseSection == null
                 ? "tm_"
                 : databaseSection.getString("table-prefix", "tm_"));
@@ -96,8 +96,8 @@ public record TimeMachineSettings(
             }
         }
 
-        boolean pauseAutosave = config.getBoolean("backup.pause-autosave", true);
-        boolean skipIfNoChange = config.getBoolean("backup.skip-if-no-change", true);
+        boolean pauseAutosave = booleanSetting(config, "backup.pause-autosave", true);
+        boolean skipIfNoChange = booleanSetting(config, "backup.skip-if-no-change", true);
         ChangeDetectionMode changeDetectionMode = ChangeDetectionMode.fromConfigValue(
                 config.getString("backup.change-detection", "safe"));
         int copyThreads = config.getInt("backup.copy-threads", 2);
@@ -116,7 +116,7 @@ public record TimeMachineSettings(
         }
 
         ConfigurationSection scheduleSection = config.getConfigurationSection("schedule");
-        boolean scheduleEnabled = scheduleSection != null && scheduleSection.getBoolean("enabled", false);
+        boolean scheduleEnabled = booleanSetting(config, "schedule.enabled", false);
         int intervalMinutes = scheduleSection == null ? 0 : scheduleSection.getInt("interval-minutes", 0);
         if (intervalMinutes < 0) {
             throw new IllegalArgumentException("schedule.interval-minutes must be zero or greater.");
@@ -141,10 +141,10 @@ public record TimeMachineSettings(
                 : scheduleSection.getString("timezone", "system");
         ZoneId zoneId = parseTimezone(timezoneValue);
 
-        boolean catchUpOnStartup = scheduleSection == null || scheduleSection.getBoolean("catch-up-on-startup", true);
+        boolean catchUpOnStartup = booleanSetting(config, "schedule.catch-up-on-startup", true);
 
         ConfigurationSection fullBackupSection = config.getConfigurationSection("full-backup");
-        boolean fullBackupEnabled = fullBackupSection != null && fullBackupSection.getBoolean("enabled", false);
+        boolean fullBackupEnabled = booleanSetting(config, "full-backup.enabled", false);
         List<Integer> fullMonthlyDays = fullBackupSection == null
                 ? List.of()
                 : parseMonthDays(fullBackupSection.getIntegerList("monthly-days"), "full-backup.monthly-days");
@@ -161,11 +161,13 @@ public record TimeMachineSettings(
             throw new IllegalArgumentException(
                     "full-backup.enabled is true, but no monthly days and times are configured.");
         }
-        boolean fullCatchUpOnStartup = fullBackupSection == null
-                || fullBackupSection.getBoolean("catch-up-on-startup", true);
+        boolean fullCatchUpOnStartup = booleanSetting(config, "full-backup.catch-up-on-startup", true);
 
         ConfigurationSection retentionSection = config.getConfigurationSection("retention");
-        boolean retentionEnabled = retentionSection != null && retentionSection.getBoolean("enabled", false);
+        if (config.contains("retention") && retentionSection == null) {
+            throw new IllegalArgumentException("retention must be a YAML section.");
+        }
+        boolean retentionEnabled = booleanSetting(config, "retention.enabled", false);
         int retentionMaxChains = retentionSection == null ? 8 : retentionSection.getInt("max-chains", 8);
         int retentionMaxAgeDays = retentionSection == null ? 30 : retentionSection.getInt("max-age-days", 30);
         int retentionMinimumChains = retentionSection == null ? 2 : retentionSection.getInt("minimum-chains", 2);
@@ -186,9 +188,7 @@ public record TimeMachineSettings(
             throw new IllegalArgumentException(
                     "retention.enabled requires max-chains or max-age-days to be greater than zero.");
         }
-        List<String> pinnedSnapshots = normalizePinnedSnapshots(retentionSection == null
-                ? List.of()
-                : retentionSection.getStringList("pinned-snapshots"));
+        List<String> pinnedSnapshots = normalizePinnedSnapshots(config.get("retention.pinned-snapshots", List.of()));
 
         return new TimeMachineSettings(
                 language,
@@ -258,11 +258,22 @@ public record TimeMachineSettings(
         return List.copyOf(worlds);
     }
 
-    private static List<String> normalizePinnedSnapshots(List<String> configuredSnapshots) {
+    static boolean booleanSetting(ConfigurationSection config, String path, boolean fallback) {
+        Object raw = config.get(path, fallback);
+        if (raw instanceof Boolean value) {
+            return value;
+        }
+        throw new IllegalArgumentException(path + " must be a YAML boolean. Use true or false without quotes.");
+    }
+
+    static List<String> normalizePinnedSnapshots(Object raw) {
+        if (!(raw instanceof List<?> configuredSnapshots)) {
+            throw new IllegalArgumentException("retention.pinned-snapshots must be a YAML list, e.g. [\"2026/snapshot-id\"].");
+        }
         Set<String> snapshots = new LinkedHashSet<>();
-        for (String configuredSnapshot : configuredSnapshots) {
-            if (configuredSnapshot == null || configuredSnapshot.isBlank()) {
-                continue;
+        for (Object item : configuredSnapshots) {
+            if (!(item instanceof String configuredSnapshot) || configuredSnapshot.isBlank()) {
+                throw new IllegalArgumentException("retention.pinned-snapshots requires a non-empty string for each ID.");
             }
             String value = configuredSnapshot.trim();
             if (value.length() > 256

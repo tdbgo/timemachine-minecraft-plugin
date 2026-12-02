@@ -550,7 +550,7 @@ public final class BackupManager {
                         null,
                         request.message());
                 lastSummary.set(summary);
-                progressTracker.complete("No changed .mca files were found.");
+                progressTracker.complete("No changed Anvil files were found.");
                 sink.accept("backup.no_changes");
                 return;
             }
@@ -906,7 +906,7 @@ public final class BackupManager {
 
         if (indexState.legacyFormat()) {
             plugin.getLogger().warning(
-                    "Legacy current-index v1 detected. The next unfiltered backup will create a new FULL baseline.");
+                    "Legacy current-index detected. The next unfiltered backup will create a new FULL baseline.");
         }
         if (indexState.recoveredFromBackup()) {
             plugin.getLogger().warning(

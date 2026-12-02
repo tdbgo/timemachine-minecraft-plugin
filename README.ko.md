@@ -8,7 +8,7 @@ TimeMachine by PLAYCITY BLOCK
 
 ![TimeMachine 백업 타임라인](assets/timemachine-cover.png)
 
-TimeMachine은 Paper 월드의 `.mca` 파일을 확인 가능한 스냅샷으로 복사합니다. 스냅샷은 평범한 디렉터리입니다. 복사한 지역 파일, 모든 항목의 manifest, SHA-256 체크섬 목록, 데이터를 되돌릴 때 필요한 월드 매핑이 그대로 들어 있습니다. 독자 형식 컨테이너로 묶지 않으므로 플러그인이 없어도 스냅샷 내용을 읽을 수 있습니다.
+TimeMachine은 Paper 월드의 `.mca` 리전 파일과 `.mcc` 외부 청크 파일을 확인 가능한 스냅샷으로 복사합니다. 스냅샷은 평범한 디렉터리입니다. 복사한 지역 파일, 모든 항목의 manifest, SHA-256 체크섬 목록, 데이터를 되돌릴 때 필요한 월드 매핑이 그대로 들어 있습니다. 독자 형식 컨테이너로 묶지 않으므로 플러그인이 없어도 스냅샷 내용을 읽을 수 있습니다.
 
 필터 없는 첫 백업은 FULL 기준점이 됩니다. 이후 백업은 변경된 파일만 저장하며 그 기준점에서 이어지는 체인을 만듭니다. `/tmb verify`는 체인을 FULL 기준점까지 거슬러 올라가며 크기, 해시, manifest, 부모 관계를 다시 확인합니다. "백업이 있다"와 "백업이 복원된다"를 서로 다른 질문으로 두고, 필요해지기 전에 답을 확인할 수 있습니다.
 
@@ -22,7 +22,7 @@ TimeMachine은 서버 전체 백업 도구가 아닙니다. region·entity·POI 
 
 | 항목 | 요구 사항 |
 |---|---|
-| 서버 | `26.2` API 계열 Paper. `plugin.yml`의 `api-version`은 `'26.2'`이며 `paper-api 26.2.build.111-stable`로 빌드합니다. |
+| 서버 | Paper 26.2 또는 26.3. `plugin.yml`의 `api-version`은 `'26.2'`이며 `paper-api 26.3.build.273-stable`로 빌드합니다. |
 | Java | 25 이상 (`--release 25`로 컴파일). |
 | 클라이언트 | 필요 없음. 플레이어는 아무것도 설치하지 않습니다. |
 | 외부 의존성 | 없음. SQLite JDBC 드라이버는 JAR에 포함되어 있습니다. |
@@ -35,6 +35,8 @@ Folia는 지원하지 않습니다. PlugMan 같은 hot-reload 도구와 Paper의
 1. `Timemachine-<version>.jar`를 서버의 `plugins` 폴더에 넣습니다.
 2. 서버를 정상 시작합니다. TimeMachine이 안전한 기본값으로 `plugins/Timemachine/config.yml`을 만들고 저장소를 백그라운드에서 초기화합니다.
 3. 콘솔에 TimeMachine이 활성화되었다는 메시지가 나올 때까지 기다립니다. 그 전에는 명령이 `TimeMachine storage is still initializing`으로 응답합니다.
+
+0.5.0 이하에서 업데이트하면 다음 월드 필터 없는 백업이 새 FULL 스냅샷을 만듭니다. 기존 스냅샷은 `restore verify`로 확인할 수 있습니다. 누락된 `.mcc` 파일이 보고되면 원본 월드에서 새 FULL 백업을 만드세요.
 
 설치 마법사, 데이터베이스 서버, 계정은 필요하지 않습니다.
 
@@ -68,7 +70,7 @@ schedule:
 
 ### 백업 대상
 
-월드 필터를 통과한 **로드된** 월드마다 다음 세 디렉터리를 검사하고 `.mca` 파일만 복사합니다.
+월드 필터를 통과한 **로드된** 월드마다 다음 세 디렉터리를 검사하고 `.mca` 리전 파일과 `.mcc` 외부 청크 파일을 복사합니다.
 
 - `region` — 청크와 블록 엔티티
 - `entities` — 엔티티 데이터
@@ -136,10 +138,10 @@ reconcile은 활성 체인도 다시 점검합니다. 체인이 의존하는 스
 복원은 자동으로도, 온라인으로도 실행되지 않습니다. 서버를 정지한 뒤 서버 루트에서 같은 JAR을 실행합니다.
 
 ```text
-java -jar Timemachine-<version>.jar restore list [--limit <1-1000>]
-java -jar Timemachine-<version>.jar restore verify --snapshot <snapshotId>
-java -jar Timemachine-<version>.jar restore export --snapshot <snapshotId> --output <새-디렉터리>
-java -jar Timemachine-<version>.jar version
+java -jar plugins/Timemachine-0.5.1.jar restore list [--limit <1-1000>]
+java -jar plugins/Timemachine-0.5.1.jar restore verify --snapshot <snapshotId>
+java -jar plugins/Timemachine-0.5.1.jar restore export --snapshot <snapshotId> --output <새-디렉터리>
+java -jar plugins/Timemachine-0.5.1.jar version
 ```
 
 옵션: 기본 저장소가 아닐 때 `--store <dir>`(기본값은 현재 디렉터리 기준 `plugins/Timemachine/backups`), archive root마다 반복하는 `--archive <dir>`, 명령 어디에나 넣을 수 있는 `--lang en` 또는 `--lang ko`. 종료 코드는 `0` 성공, `1` 입출력·런타임 오류, `2` 사용법 오류, `3` 검증 실패입니다.
@@ -196,7 +198,7 @@ backup, verify, prune, cleanup, reconcile, reload는 한 번에 하나만 실행
 새로 설치하면 대부분의 서버가 실제로 손대는 항목만 기록합니다.
 
 ```yaml
-config-version: 7
+config-version: 8
 
 language: auto
 
@@ -272,7 +274,7 @@ SQLite 파일은 로컬 검색·metadata 인덱스입니다. 기록 조회, 스�
 
 ### 네트워크 동작
 
-TimeMachine은 외부 네트워크 통신을 하지 않습니다. 소켓을 열지 않고, 원격 서비스에 접속하지 않으며, 텔레메트리나 분석 정보를 보내지 않고, 실행 중에 아무것도 내려받지 않습니다. 원격 데이터베이스도 사용하지 않습니다. SQLite는 JAR에 포함된 드라이버로 접근하는 로컬 파일입니다. 어디에도 업로드하지 않으므로 원격 사본 보관은 운영자의 절차입니다.
+TimeMachine은 bStats에서 참여 서버 수, 동시 접속자 합계, 서버·플러그인 버전 분포를 집계합니다. 참여를 끄려면 `plugins/bStats/config.yml`에서 `enabled: false`로 설정하고 서버를 재시작합니다. [TimeMachine 통계](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
 
 ## 7. 업그레이드
 
@@ -291,11 +293,11 @@ TimeMachine은 외부 네트워크 통신을 하지 않습니다. 소켓을 열�
 
 ## 8. 범위와 복원 경계
 
-**백업 대상:** 월드 필터를 통과한 로드된 월드의 `region`, `entities`, `poi` 아래 `.mca` 파일.
+**백업 대상:** 월드 필터를 통과한 로드된 월드의 `region`, `entities`, `poi` 아래의 `.mca` 및 `.mcc` 파일.
 
 **백업하지 않는 것:** 플레이어 데이터, `level.dat`, `session.lock`, 월드 아이콘, datapack, 플러그인 데이터와 설정, 서버 설정, 로그, JAR 등 서버의 나머지 전부. 로드되지 않은 월드도 백업하지 않습니다.
 
-**제공하지 않는 기능:** 온라인·즉시 복원, 자동 월드 교체, 압축, 암호화, 중복 제거, 클라우드·원격 업로드, webhook, 외부 모니터링, GUI, Folia 지원, hot reload.
+**제공하지 않는 기능:** 온라인·즉시 복원, 자동 월드 교체, 압축, 암호화, 중복 제거, 클라우드·원격 업로드, webhook, GUI, Folia 지원, hot reload.
 
 **복원 경계.** 체인 검증이 알려 주는 것은 스냅샷 데이터가 내부적으로 일관되고 FULL 기준점 기준으로 완전하다는 사실입니다. 복사 시점의 월드가 일관된 상태였는지, 서버의 나머지를 복구할 수 있는지, 스냅샷을 담은 저장 장치가 건강한지는 알려 주지 않습니다. 지역 데이터만 되돌리면 함께 복원하는 플레이어 데이터·`level.dat`와 어긋날 수 있으므로 함께 계획하십시오. 검증된 사본을 최소 한 벌은 다른 하드웨어에 원격으로 보관하십시오. TimeMachine은 설정된 경로에만 기록하며 장비 자체를 잃는 상황은 막지 못합니다.
 

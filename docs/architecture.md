@@ -6,7 +6,7 @@ This document describes the current storage format, thread boundaries, commit or
 
 ## Backup scope
 
-TimeMachine handles `.mca` files from three directories in each loaded Paper world:
+TimeMachine handles `.mca` and `.mcc` files from three directories in each loaded Paper world:
 
 - `region`: chunks and block entities
 - `entities`: entity data

@@ -1,4 +1,4 @@
-config-version: 7
+config-version: 8
 
 # TimeMachine works with safe defaults. Most servers only need this file.
 # Run /tmb help config for a quick explanation.

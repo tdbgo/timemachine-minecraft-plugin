@@ -19,7 +19,7 @@ class CurrentIndexStoreTest {
     Path temporaryDirectory;
 
     @Test
-    void savesAndLoadsVersionTwoAtomically() throws Exception {
+    void savesAndLoadsTheIndexAtomically() throws Exception {
         Path indexPath = temporaryDirectory.resolve("state/current-index.tsv");
         CurrentIndexStore store = new CurrentIndexStore(indexPath);
         TrackedFileMetadata file = file("worlds/" + WORLD_UUID + "/region/r.0.0.mca", BackupScope.REGION);
@@ -32,6 +32,19 @@ class CurrentIndexStoreTest {
         assertEquals("2026/s1", loaded.lastSnapshotId());
         assertEquals("2026/s0", loaded.baseSnapshotId());
         assertEquals(file, loaded.entries().get(file.relativePath()));
+    }
+
+    @Test
+    void upgradingARegionOnlyIndexRequiresAFullBackupAndKeepsKnownWorlds() throws Exception {
+        Path path = temporaryDirectory.resolve("state/current-index.tsv");
+        CurrentIndexStore store = new CurrentIndexStore(path);
+        TrackedFileMetadata region = file("worlds/" + WORLD_UUID + "/region/r.0.0.mca", BackupScope.REGION);
+        store.save(CurrentIndexStore.IndexState.committed(Map.of(region.relativePath(), region), "2026/s1", "2026/s1"));
+        Files.writeString(path, Files.readString(path).replace("current index v3", "current index v2"));
+        var previous = store.load();
+        assertTrue(previous.baselineRequired());
+        assertTrue(previous.legacyFormat());
+        assertEquals(region, previous.entries().get(region.relativePath()));
     }
 
     @Test

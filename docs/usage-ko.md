@@ -4,11 +4,11 @@ TimeMachine by PLAYCITY BLOCK
 
 한국어 · [English](usage.md)
 
-TimeMachine은 Paper 월드의 `region`, `entities`, `poi` `.mca` 파일을 FULL 및 증분 snapshot으로 저장하는 플러그인입니다. 서버 전체 백업 도구가 아니므로 별도의 원격 백업과 복원 훈련을 함께 운영해야 합니다.
+TimeMachine은 Paper 월드의 `region`, `entities`, `poi` `.mca` 리전 파일과 `.mcc` 외부 청크 파일을 FULL 및 증분 snapshot으로 저장하는 플러그인입니다. 서버 전체 백업 도구가 아니므로 별도의 원격 백업과 복원 훈련을 함께 운영해야 합니다.
 
 ## 요구 사항
 
-- `26.2` API 계열 Paper 서버. `plugin.yml`의 `api-version`은 `'26.2'`이며 `paper-api 26.2.build.111-stable`로 빌드합니다.
+- Paper 26.2 또는 26.3 서버. `plugin.yml`의 `api-version`은 `'26.2'`이며 `paper-api 26.3.build.273-stable`로 빌드합니다.
 - Java 25 이상 (`--release 25`로 컴파일).
 - Folia 미지원.
 
@@ -22,6 +22,12 @@ TimeMachine은 Paper 월드의 `region`, `entities`, `poi` `.mca` 파일을 FULL
 6. 생성된 snapshot ID로 `/tmb verify <snapshotId>`를 실행합니다.
 
 PlugMan 같은 hot reload 도구와 Paper/Bukkit의 reload 명령은 사용하지 마십시오.
+
+## 사용 통계
+
+TimeMachine은 bStats에서 참여 서버 수, 동시 접속자 합계, 서버·플러그인 버전 분포를 집계합니다. 참여를 끄려면 `plugins/bStats/config.yml`에서 `enabled: false`로 설정하고 서버를 재시작합니다. [TimeMachine 통계](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
+
+이전 시험 빌드에서 사용한 `metrics.port`는 무시됩니다. 공개 대시보드는 참여 서버 전체의 집계를 보여 줍니다.
 
 ## 언어
 

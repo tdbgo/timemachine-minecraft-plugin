@@ -4,11 +4,11 @@ TimeMachine by PLAYCITY BLOCK
 
 [한국어](usage-ko.md) · English
 
-TimeMachine stores Paper `region`, `entities`, and `poi` `.mca` files as FULL and incremental snapshots. It is not a complete server backup.
+TimeMachine stores Paper `region`, `entities`, and `poi` `.mca` and `.mcc` files as FULL and incremental snapshots. It is not a complete server backup.
 
 ## Requirements
 
-- A Paper server on the `26.2` API line. `plugin.yml` declares `api-version: '26.2'`, and the plugin is built against `paper-api 26.2.build.111-stable`.
+- A Paper 26.2 or 26.3 server. `plugin.yml` declares `api-version: '26.2'`, and the plugin is built against `paper-api 26.3.build.273-stable`.
 - Java 25 or newer (compiled with `--release 25`).
 - Folia is not supported.
 
@@ -22,6 +22,12 @@ TimeMachine stores Paper `region`, `entities`, and `poi` `.mca` files as FULL an
 6. Verify a snapshot with `/tmb verify <snapshotId>`.
 
 Do not use Paper reload commands or hot-reload tools such as PlugMan.
+
+## Usage metrics
+
+TimeMachine reports standard aggregate metrics to bStats, including reporting servers, concurrent players, and server and plugin version distributions. To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart the server. [TimeMachine statistics](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
+
+A `metrics.port` left over from a preview build is ignored. The public dashboard shows aggregate statistics across reporting servers.
 
 ## Language
 
@@ -166,9 +172,9 @@ Only an unfiltered FULL becomes a global baseline. Retention is disabled by defa
 Stop the server before recovery and use the same JAR offline:
 
 ```powershell
-java -jar Timemachine-<version>.jar restore list
-java -jar Timemachine-<version>.jar restore verify --snapshot <snapshotId>
-java -jar Timemachine-<version>.jar restore export --snapshot <snapshotId> --output <new-directory>
+java -jar plugins/Timemachine-0.5.1.jar restore list
+java -jar plugins/Timemachine-0.5.1.jar restore verify --snapshot <snapshotId>
+java -jar plugins/Timemachine-0.5.1.jar restore export --snapshot <snapshotId> --output <new-directory>
 ```
 
 Use `--store <path>` for a non-default primary store and repeat `--archive <path>` for archive roots. `restore list` also accepts `--limit <1-1000>` (default 20). Add `--lang en` or `--lang ko` anywhere in the command. Exit codes are `0` success, `1` I/O or runtime error, `2` usage error, and `3` verification failure.

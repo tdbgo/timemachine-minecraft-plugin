@@ -19,11 +19,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 final class BackupFilePipeline {
-    private static final Pattern REGION_FILE_PATTERN = Pattern.compile("^r\\.(-?\\d+)\\.(-?\\d+)\\.mca$");
     private static final long MIB = 1024L * 1024L;
 
     private final TimeMachineSettings settings;
@@ -93,6 +90,7 @@ final class BackupFilePipeline {
                         previousIndex,
                         currentState,
                         scannedScopePrefixes));
+        validateCompanions(observedFiles, changedEntries, deletedEntries, filesRoot, currentState.keySet());
         changedEntries.sort(Comparator.comparing(TrackedFileMetadata::relativePath));
         deletedEntries.sort(Comparator.comparing(TrackedFileMetadata::relativePath));
         return new ScanResult(
@@ -100,6 +98,42 @@ final class BackupFilePipeline {
                 List.copyOf(changedEntries),
                 List.copyOf(deletedEntries),
                 Set.copyOf(scannedScopePrefixes));
+    }
+
+    private void validateCompanions(
+            List<ObservedFile> observedFiles,
+            List<TrackedFileMetadata> changed,
+            List<TrackedFileMetadata> deleted,
+            Path filesRoot,
+            Set<String> currentPaths) throws IOException {
+        Map<String, Path> regionsToCheck = new LinkedHashMap<>();
+        for (TrackedFileMetadata entry : changed) {
+            if (entry.relativePath().endsWith(".mca")) {
+                regionsToCheck.put(entry.relativePath(), filesRoot.resolve(entry.relativePath()));
+            }
+        }
+        // Removing a sidecar can invalidate an inherited region even if its mtime did not change.
+        Set<String> affectedParents = new java.util.HashSet<>();
+        for (TrackedFileMetadata entry : deleted) {
+            if (entry.relativePath().endsWith(".mcc")) {
+                affectedParents.add(entry.worldStoragePath() + "/" + entry.scope().directoryName()
+                        + "/r." + entry.regionX() + "." + entry.regionZ() + ".mca");
+            }
+        }
+        if (!affectedParents.isEmpty()) {
+            for (ObservedFile observed : observedFiles) {
+                String path = observed.metadata().relativePath();
+                if (affectedParents.contains(path)) {
+                    regionsToCheck.putIfAbsent(path, observed.source());
+                }
+            }
+        }
+        for (var region : regionsToCheck.entrySet()) {
+            List<String> missing = AnvilFile.missingCompanions(region.getValue(), region.getKey(), currentPaths);
+            if (!missing.isEmpty()) {
+                throw new IOException("Missing external chunk referenced by " + region.getKey() + ": " + missing.getFirst());
+            }
+        }
     }
 
     private List<TrackedFileMetadata> copyCandidates(
@@ -154,7 +188,7 @@ final class BackupFilePipeline {
         }
         scannedScopePrefixes.add(scopePrefix);
 
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(scopeDirectory, "*.mca")) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(scopeDirectory, "*.{mca,mcc}")) {
             for (Path file : stream) {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new IOException("Backup scan was interrupted.");
@@ -226,9 +260,11 @@ final class BackupFilePipeline {
 
     private TrackedFileMetadata metadataForFile(BackupTargetWorld world, BackupScope scope, Path file)
             throws IOException {
-        Matcher matcher = REGION_FILE_PATTERN.matcher(file.getFileName().toString());
-        if (!matcher.matches()) {
-            throw new IOException("Unsupported region filename: " + file.getFileName());
+        AnvilFile name;
+        try {
+            name = AnvilFile.parse(file.getFileName().toString());
+        } catch (IllegalArgumentException ex) {
+            throw new IOException("Unsupported region filename: " + file.getFileName(), ex);
         }
         BasicFileAttributes attributes = Files.readAttributes(
                 file,
@@ -238,8 +274,6 @@ final class BackupFilePipeline {
             throw new IOException("Expected a regular region file: " + file);
         }
 
-        int regionX = Integer.parseInt(matcher.group(1));
-        int regionZ = Integer.parseInt(matcher.group(2));
         String relativePath = world.storagePath() + "/" + scope.directoryName() + "/" + file.getFileName();
         return new TrackedFileMetadata(
                 relativePath,
@@ -248,8 +282,8 @@ final class BackupFilePipeline {
                 world.uuid(),
                 world.storagePath(),
                 scope,
-                regionX,
-                regionZ,
+                name.regionX(),
+                name.regionZ(),
                 attributes.lastModifiedTime().toMillis(),
                 attributes.size(),
                 "");

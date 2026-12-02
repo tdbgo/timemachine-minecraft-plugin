@@ -16,10 +16,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.bstats.bukkit.Metrics;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class TimeMachinePlugin extends JavaPlugin {
+    private Metrics metrics;
     private TimeMachineSettings settings;
     private BackupManager backupManager;
     private BackupScheduler backupScheduler;
@@ -50,6 +52,7 @@ public final class TimeMachinePlugin extends JavaPlugin {
         getLogger().info("Initializing TimeMachine storage in the background.");
         initializeRuntimeAsync(initialSettings, success -> {
             if (success) {
+                startMetrics();
                 if (firstRun) {
                     getLogger().info("TimeMachine enabled with safe defaults. Run /tmb backup to create the first FULL snapshot.");
                 } else {
@@ -61,8 +64,23 @@ public final class TimeMachinePlugin extends JavaPlugin {
         });
     }
 
+    private void startMetrics() {
+        try {
+            int projectId = BStatsRegistration.projectId();
+            if (projectId > 0) {
+                metrics = new Metrics(this, projectId);
+            }
+        } catch (java.io.IOException | RuntimeException ex) {
+            getLogger().warning("Could not initialize bStats: " + ex.getMessage());
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (metrics != null) {
+            metrics.shutdown();
+            metrics = null;
+        }
         PluginShutdownSequence.run(
                 () -> {
                     if (backupScheduler != null) {

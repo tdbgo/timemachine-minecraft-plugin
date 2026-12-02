@@ -31,7 +31,7 @@ Modrinth 본문에는 영어판을 붙여 넣습니다. 아래는 한국어 커�
 
 TimeMachine by PLAYCITY BLOCK
 
-TimeMachine은 Paper 월드의 `.mca` 파일을 확인 가능한 스냅샷으로 복사합니다. 스냅샷은 평범한 디렉터리입니다. 복사한 지역 파일, 모든 항목의 manifest, SHA-256 체크섬 목록, 데이터를 되돌릴 때 필요한 월드 매핑이 그대로 들어 있습니다. 독자 형식 컨테이너로 묶지 않으므로 플러그인이 없어도 스냅샷 내용을 읽을 수 있습니다.
+TimeMachine은 Paper 월드의 `.mca` 리전 파일과 `.mcc` 외부 청크 파일을 확인 가능한 스냅샷으로 복사합니다. 스냅샷은 평범한 디렉터리입니다. 복사한 지역 파일, 모든 항목의 manifest, SHA-256 체크섬 목록, 데이터를 되돌릴 때 필요한 월드 매핑이 그대로 들어 있습니다. 독자 형식 컨테이너로 묶지 않으므로 플러그인이 없어도 스냅샷 내용을 읽을 수 있습니다.
 
 필터 없는 첫 백업은 FULL 기준점이 됩니다. 이후 백업은 변경된 파일만 저장하며 그 기준점에서 이어지는 체인을 만듭니다. `/tmb verify`는 체인을 FULL 기준점까지 거슬러 올라가며 크기, 해시, manifest, 부모 관계를 다시 확인합니다.
 
@@ -39,7 +39,7 @@ TimeMachine은 Paper 월드의 `.mca` 파일을 확인 가능한 스냅샷으로
 
 ### 백업 대상
 
-로드된 월드마다 `region`(청크와 블록 엔티티), `entities`, `poi`의 `.mca` 파일을 복사합니다. 월드는 UUID로 추적하므로 이름을 바꿔도 체인이 끊어지지 않습니다.
+로드된 월드마다 `region`(청크와 블록 엔티티), `entities`, `poi`의 `.mca` 리전 파일과 `.mcc` 외부 청크 파일을 복사합니다. 월드는 UUID로 추적하므로 이름을 바꿔도 체인이 끊어지지 않습니다.
 
 **TimeMachine은 서버 전체 백업 도구가 아닙니다.** 플레이어 데이터, `level.dat`, datapack, 플러그인 데이터, 서버 설정은 범위 밖입니다. 그 파일들은 별도로 검증된 원격 백업을 유지하십시오.
 
@@ -79,22 +79,22 @@ schedule:
 서버를 정지한 뒤 같은 JAR을 실행합니다.
 
 ```text
-java -jar Timemachine-<version>.jar restore list
-java -jar Timemachine-<version>.jar restore verify --snapshot <snapshotId>
-java -jar Timemachine-<version>.jar restore export --snapshot <snapshotId> --output <새-디렉터리>
+java -jar plugins/Timemachine-0.5.1.jar restore list
+java -jar plugins/Timemachine-0.5.1.jar restore verify --snapshot <snapshotId>
+java -jar plugins/Timemachine-0.5.1.jar restore export --snapshot <snapshotId> --output <새-디렉터리>
 ```
 
 export는 전체 체인을 검증하고 새 디렉터리에만 기록하며, 복원한 모든 파일의 크기와 SHA-256을 다시 확인합니다. 이미 존재하거나 백업 저장소와 겹치거나 심볼릭 링크를 포함한 경로는 거부합니다.
 
 ### 요구 사항
 
-- `26.2` API 계열 Paper (`api-version: '26.2'`, `paper-api 26.2.build.111-stable`로 빌드)
+- Paper 26.2 또는 26.3 (`api-version: '26.2'`, `paper-api 26.3.build.273-stable`로 빌드)
 - Java 25 이상
 - 클라이언트 설치, 외부 의존성, 데이터베이스 서버 모두 불필요
 
 ### 제한
 
-- 로드된 월드의 `region`, `entities`, `poi` 아래 `.mca` 파일만 백업
+- 로드된 월드의 `region`, `entities`, `poi` 아래 `.mca` 리전 파일과 `.mcc` 외부 청크 파일을 백업
 - 온라인 또는 자동 in-place 복원 없음
 - 압축, 암호화, 중복 제거, 클라우드 업로드, webhook 없음
 - Folia 지원과 hot reload 없음
@@ -106,7 +106,7 @@ export는 전체 체인을 검증하고 새 디렉터리에만 기록하며, 복
 
 ### 네트워크 동작
 
-TimeMachine은 외부 네트워크 통신을 하지 않습니다. 소켓, 원격 서비스, 텔레메트리, 실행 중 다운로드, 원격 데이터베이스가 모두 없습니다. SQLite는 JAR에 포함된 드라이버로 접근하는 로컬 파일입니다.
+TimeMachine은 bStats에서 참여 서버 수, 동시 접속자 합계, 서버·플러그인 버전 분포를 집계합니다. 참여를 끄려면 `plugins/bStats/config.yml`에서 `enabled: false`로 설정하고 서버를 재시작합니다. [TimeMachine 통계](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
 
 MIT 라이선스로 배포합니다.
 ```
@@ -142,7 +142,7 @@ MIT 라이선스로 배포합니다.
 | 클라이언트 | 미지원 | 클라이언트 코드·리소스·프로토콜 사용 없음 |
 | 서버 | 필수 | `plugin.yml` main 클래스, 모든 기능이 서버 측 |
 | Loader | Paper | `plugin.yml`의 `api-version: '26.2'` |
-| 게임 버전 | Paper `26.2` API 계열이 지원하는 Minecraft 버전 | 빌드가 대상으로 삼지 않는 버전은 표기하지 않음 |
+| 게임 버전 | 26.2 및 26.3 | 빌드가 대상으로 삼지 않는 버전은 표기하지 않음 |
 | 설명 본문의 Java 표기 | Java 25 이상 | Gradle `options.release = 25` |
 
 ### 의존성
@@ -151,7 +151,7 @@ MIT 라이선스로 배포합니다.
 |---|---|
 | 필수 의존성 | 없음 |
 | 선택 의존성 | 없음 |
-| 포함 라이브러리 | Xerial SQLite JDBC(Apache-2.0 / BSD-2-Clause), SQLite(퍼블릭 도메인). JAR에 shade |
+| 포함 라이브러리 | Xerial SQLite JDBC(Apache-2.0 / BSD-2-Clause), SQLite(퍼블릭 도메인), bStats(MIT). JAR에 shade |
 | Paper API | compile-only, JAR에 포함하지 않음 |
 
 ### 라이선스
@@ -178,8 +178,8 @@ MIT 라이선스로 배포합니다.
 | Contains AI-generated content | **Yes** | 소개 페이지 설명 문안이 생성된 텍스트입니다. |
 | Advertising | No | 플러그인에 광고나 홍보 노출이 없습니다. |
 | Paid features | No | 유료 기능, 결제 장벽, 후원 유도가 없습니다. |
-| Telemetry | No | 사용 데이터나 분석 정보를 전송하지 않습니다. |
-| External system interactions | **Yes** | 설정된 서버 파일 경로, 로컬 archive root, 로컬 SQLite 인덱스와 오프라인 export 목적지를 읽고 씁니다. 네트워크 통신은 하지 않습니다. |
+| Telemetry | Yes | 서버 공통 bStats 참여 설정을 따릅니다. |
+| External system interactions | **Yes** | 설정된 서버 파일 경로, 로컬 archive root, 로컬 SQLite 인덱스와 오프라인 export 목적지를 읽고 씁니다. bStats가 활성화된 서버에서는 사용 통계를 전송합니다. |
 | Derivative content | No | 다른 프로젝트의 포크나 상당 부분을 재배포한 프로젝트가 아닙니다. |
 | Photosensitivity warning | No | 깜박이는 시각 콘텐츠나 클라이언트 UI가 없습니다. |
 | Archived project | No | 보관된 프로젝트가 아니라 현재 공개를 준비하는 프로젝트입니다. |

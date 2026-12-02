@@ -14,15 +14,13 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class CurrentIndexStore {
     static final String IDENTITY_SCHEME = "world-uuid-v1";
     private static final String V1_HEADER = "# Timemachine current index v1";
     private static final String V2_HEADER = "# Timemachine current index v2";
-    private static final Pattern ENTRY_PATH_PATTERN = Pattern.compile(
-            "^worlds/([0-9a-fA-F-]{36})/(region|entities|poi)/r\\.(-?\\d+)\\.(-?\\d+)\\.mca$");
+    private static final String V3_HEADER = "# Timemachine current index v3";
     private static final Pattern SHA256_PATTERN = Pattern.compile("^[0-9a-fA-F]{64}$");
 
     private final Path path;
@@ -101,6 +99,7 @@ public final class CurrentIndexStore {
         String baseSnapshotId = "";
         boolean baselineComplete = false;
         boolean headerSeen = false;
+        boolean legacyIndex = false;
 
         try (BufferedReader reader = Files.newBufferedReader(source, StandardCharsets.UTF_8)) {
             String line;
@@ -115,7 +114,8 @@ public final class CurrentIndexStore {
                     if (V1_HEADER.equals(line)) {
                         return IndexState.baselineRequired(true, recoveredFromBackup);
                     }
-                    if (!V2_HEADER.equals(line)) {
+                    legacyIndex = V2_HEADER.equals(line);
+                    if (!legacyIndex && !V3_HEADER.equals(line)) {
                         throw new IOException("Unsupported current-index header in " + source + ": " + line);
                     }
                     continue;
@@ -184,8 +184,8 @@ public final class CurrentIndexStore {
                 entries,
                 lastSnapshotId,
                 baseSnapshotId,
-                !baselineComplete,
-                false,
+                !baselineComplete || legacyIndex,
+                legacyIndex,
                 recoveredFromBackup);
     }
 
@@ -195,7 +195,7 @@ public final class CurrentIndexStore {
                 StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE_NEW,
                 StandardOpenOption.WRITE)) {
-            writer.write(V2_HEADER);
+            writer.write(V3_HEADER);
             writer.newLine();
             writer.write("# identity-scheme=" + IDENTITY_SCHEME);
             writer.newLine();
@@ -242,21 +242,15 @@ public final class CurrentIndexStore {
     }
 
     private void validateEntry(TrackedFileMetadata file, Path source, int lineNumber) throws IOException {
-        Matcher matcher = ENTRY_PATH_PATTERN.matcher(file.relativePath());
-        if (!matcher.matches()) {
-            throw new IOException("Invalid current-index path at " + source + ":" + lineNumber);
-        }
         String normalizedUuid;
         try {
             normalizedUuid = UUID.fromString(file.worldUuid()).toString();
         } catch (IllegalArgumentException ex) {
             throw new IOException("Invalid world UUID at " + source + ":" + lineNumber, ex);
         }
-        if (!matcher.group(1).equalsIgnoreCase(normalizedUuid)
-                || !file.worldStoragePath().equals("worlds/" + normalizedUuid)
-                || !matcher.group(2).equals(file.scope().directoryName())
-                || Integer.parseInt(matcher.group(3)) != file.regionX()
-                || Integer.parseInt(matcher.group(4)) != file.regionZ()) {
+        if (!file.worldStoragePath().equals("worlds/" + normalizedUuid)
+                || !AnvilFile.matches(file.relativePath(), file.worldStoragePath() + "/" + file.scope().directoryName(),
+                        file.regionX(), file.regionZ())) {
             throw new IOException("Inconsistent current-index identity at " + source + ":" + lineNumber);
         }
         if (file.modifiedTime() < 0L || file.size() < 0L) {

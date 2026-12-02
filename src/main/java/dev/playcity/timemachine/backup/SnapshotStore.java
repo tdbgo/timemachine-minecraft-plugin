@@ -548,13 +548,12 @@ public final class SnapshotStore {
         Set<String> paths = new LinkedHashSet<>();
         for (TrackedFileMetadata metadata : entries) {
             SnapshotWorld world = worldsByUuid.get(metadata.worldUuid());
-            String expectedPath = metadata.worldStoragePath() + "/" + metadata.scope().directoryName()
-                    + "/r." + metadata.regionX() + "." + metadata.regionZ() + ".mca";
             if (world == null
                     || !world.worldKey().equals(metadata.worldKey())
                     || !world.worldName().equals(metadata.worldName())
                     || !world.storagePath().equals(metadata.worldStoragePath())
-                    || !expectedPath.equals(metadata.relativePath())
+                    || !AnvilFile.matches(metadata.relativePath(), metadata.worldStoragePath() + "/" + metadata.scope().directoryName(),
+                            metadata.regionX(), metadata.regionZ())
                     || metadata.modifiedTime() < 0L
                     || metadata.size() < 0L
                     || metadata.sha256() == null

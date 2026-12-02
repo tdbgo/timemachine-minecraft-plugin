@@ -25,7 +25,7 @@ Paste into the Modrinth description body.
 
 TimeMachine by PLAYCITY BLOCK
 
-TimeMachine copies the `.mca` files of your Paper worlds into snapshots you can check. A snapshot is a plain directory: the copied region files, a manifest of every entry, a SHA-256 checksum list, and the world mapping needed to put the data back. Nothing is packed into a proprietary container, so a snapshot stays readable even without the plugin.
+TimeMachine copies the `.mca` region files and `.mcc` external chunk files of your Paper worlds into snapshots you can check. A snapshot is a plain directory: the copied region files, a manifest of every entry, a SHA-256 checksum list, and the world mapping needed to put the data back. Nothing is packed into a proprietary container, so a snapshot stays readable even without the plugin.
 
 The first unfiltered backup becomes a FULL baseline. Later backups store only the files that changed, forming a chain from that baseline. `/tmb verify` walks a chain back to its FULL base and re-checks sizes, hashes, manifests, and parent links, so "the backup exists" and "the backup restores" stay two separate questions you can answer before you need the answer.
 
@@ -33,7 +33,7 @@ Recovery is deliberately manual. The same JAR runs as an offline command-line to
 
 ### What it backs up
 
-For every loaded world, TimeMachine copies `.mca` files from `region` (chunks and block entities), `entities`, and `poi`. Worlds are tracked by UUID, so renaming a world does not break the chain.
+For every loaded world, TimeMachine copies `.mca` and `.mcc` files from `region` (chunks and block entities), `entities`, and `poi`. Worlds are tracked by UUID, so renaming a world does not break the chain.
 
 **TimeMachine is not a whole-server backup.** Player data, `level.dat`, datapacks, plugin data, and server configuration are outside its scope. Keep a separate, tested off-site backup for those.
 
@@ -73,22 +73,22 @@ schedule:
 Stop the server, then run the same JAR:
 
 ```text
-java -jar Timemachine-<version>.jar restore list
-java -jar Timemachine-<version>.jar restore verify --snapshot <snapshotId>
-java -jar Timemachine-<version>.jar restore export --snapshot <snapshotId> --output <new-directory>
+java -jar plugins/Timemachine-0.5.1.jar restore list
+java -jar plugins/Timemachine-0.5.1.jar restore verify --snapshot <snapshotId>
+java -jar plugins/Timemachine-0.5.1.jar restore export --snapshot <snapshotId> --output <new-directory>
 ```
 
 Export verifies the whole chain, writes into a new directory only, re-checks the size and SHA-256 of every restored file, and refuses destinations that already exist, overlap backup storage, or contain symbolic links.
 
 ### Requirements
 
-- Paper on the `26.2` API line (`api-version: '26.2'`, built against `paper-api 26.2.build.111-stable`)
+- Paper 26.2 or 26.3 (`api-version: '26.2'`, built against `paper-api 26.3.build.273-stable`)
 - Java 25 or newer
 - No client-side installation, no external dependencies, no database server
 
 ### Limitations
 
-- Backs up only `.mca` files under `region`, `entities`, and `poi`, for loaded worlds
+- Backs up only `.mca` and `.mcc` files under `region`, `entities`, and `poi`, for loaded worlds
 - No online or automatic in-place restore
 - No compression, encryption, deduplication, cloud upload, or webhooks
 - No Folia support and no hot reload
@@ -100,7 +100,7 @@ Export verifies the whole chain, writes into a new directory only, re-checks the
 
 ### Network behavior
 
-TimeMachine performs no external network communication: no sockets, no remote service, no telemetry, no runtime downloads, and no remote database. SQLite is a local file accessed through the driver bundled in the JAR.
+TimeMachine reports standard aggregate metrics to bStats, including reporting servers, concurrent players, and server and plugin version distributions. To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart the server. [TimeMachine statistics](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
 
 Licensed under MIT.
 ```
@@ -136,7 +136,7 @@ Fill these fields exactly. Confirm every line before publishing.
 | Client side | Unsupported | No client code, resources, or protocol use |
 | Server side | Required | `plugin.yml` main class; all functionality is server-side |
 | Loaders | Paper | `plugin.yml` `api-version: '26.2'` |
-| Game versions | The Minecraft versions served by the Paper `26.2` API line | Do not list versions the build does not target |
+| Game versions | 26.2 and 26.3 | Do not list versions the build does not target |
 | Java version note (in description) | Java 25 or newer | Gradle `options.release = 25` |
 
 ### Dependencies
@@ -145,7 +145,7 @@ Fill these fields exactly. Confirm every line before publishing.
 |---|---|
 | Required dependencies | None |
 | Optional dependencies | None |
-| Bundled libraries | Xerial SQLite JDBC (Apache-2.0 / BSD-2-Clause) and SQLite (public domain), shaded into the JAR |
+| Bundled libraries | Xerial SQLite JDBC (Apache-2.0 / BSD-2-Clause), SQLite (public domain), and bStats (MIT), shaded into the JAR |
 | Paper API | Compile-only; not bundled |
 
 ### License
@@ -172,8 +172,8 @@ Fill these fields exactly. Confirm every line before publishing.
 | Contains AI-generated content | **Yes** | The project-page description text is generated content. |
 | Advertising | No | The plugin contains no advertising or promotional placement. |
 | Paid features | No | The plugin has no paywall, paid feature, or donation prompt. |
-| Telemetry | No | The plugin sends no usage data or analytics. |
-| External system interactions | **Yes** | The plugin reads and writes configured server filesystem paths, local archive roots, a local SQLite index, and offline export destinations. It does not communicate over a network. |
+| Telemetry | Yes | Standard bStats metrics respect the shared server opt-out. |
+| External system interactions | **Yes** | The plugin reads and writes configured server filesystem paths, local archive roots, a local SQLite index, and offline export destinations. The plugin also contacts bStats when enabled. |
 | Derivative content | No | This project is not a fork or a substantial redistribution of another project. |
 | Photosensitivity warning | No | The plugin has no flashing visual content or client UI. |
 | Archived project | No | This is an active project, not an archived listing. |

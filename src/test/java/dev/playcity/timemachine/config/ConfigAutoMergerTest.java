@@ -71,14 +71,14 @@ class ConfigAutoMergerTest {
 
         assertTrue(result.changed());
         assertEquals(6, result.fromVersion());
-        assertEquals(7, result.toVersion());
+        assertEquals(8, result.toVersion());
         assertNotNull(result.backupPath());
         assertEquals(original, Files.readString(result.backupPath(), StandardCharsets.UTF_8));
         assertEquals(3, result.warnings().size());
         String mergedText = Files.readString(configPath, StandardCharsets.UTF_8);
         assertTrue(mergedText.contains("# Keep this operator note."));
         YamlConfiguration merged = YamlConfiguration.loadConfiguration(configPath.toFile());
-        assertEquals(7, merged.getInt("config-version"));
+        assertEquals(8, merged.getInt("config-version"));
         assertEquals("ko", merged.getString("language"));
         assertEquals("fast", merged.getString("backup.change-detection"));
         assertEquals(3, merged.getInt("backup.copy-threads"));
@@ -104,7 +104,7 @@ class ConfigAutoMergerTest {
 
         assertTrue(result.changed());
         assertEquals(0, result.fromVersion());
-        assertEquals(7, result.toVersion());
+        assertEquals(8, result.toVersion());
         assertEquals("ko", YamlConfiguration.loadConfiguration(configPath.toFile()).getString("language"));
     }
 
@@ -122,13 +122,13 @@ class ConfigAutoMergerTest {
 
         YamlConfiguration merged = YamlConfiguration.loadConfiguration(configPath.toFile());
         assertEquals(List.of("05:00"), merged.getStringList("schedule.daily-times"));
-        assertEquals(7, merged.getInt("config-version"));
+        assertEquals(8, merged.getInt("config-version"));
     }
 
     @Test
     void rejectsNewerConfigWithoutChangingOrBackingUpItsFile() throws Exception {
         Path configPath = tempDir.resolve("config.yml");
-        String original = "config-version: 8\nschedule:\n  enabled: true\n";
+        String original = "config-version: 9\nschedule:\n  enabled: true\n";
         Files.writeString(configPath, original, StandardCharsets.UTF_8);
 
         assertThrows(InvalidConfigurationException.class, () -> ConfigAutoMerger.merge(configPath, defaults()));

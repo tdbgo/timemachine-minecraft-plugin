@@ -1,5 +1,6 @@
 package dev.playcity.timemachine.restore;
 
+import dev.playcity.timemachine.backup.AnvilFile;
 import dev.playcity.timemachine.backup.FileHashes;
 import dev.playcity.timemachine.backup.SnapshotStore;
 import dev.playcity.timemachine.i18n.LocalizedMessage;
@@ -37,7 +38,7 @@ public final class RestoreService {
     private static final String WORLD_HEADER = "worldUuid\tworldKey\tworldName\tstoragePath\tsourcePath";
     private static final Pattern RESTORABLE_PATH = Pattern.compile(
             "^worlds/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/"
-                    + "(region|entities|poi)/(r\\.(-?\\d+)\\.(-?\\d+)\\.mca)$");
+                    + "(region|entities|poi)/([^/]+)$");
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-fA-F]{64}$");
     private static final Pattern PORTABLE_WORLD_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$");
     private static final Pattern RESOURCE_NAMESPACE = Pattern.compile("^[a-z0-9._-]+$");
@@ -386,7 +387,13 @@ public final class RestoreService {
             throw new IOException("Snapshot path is not restorable: " + relativePath);
         }
         String uuid = canonicalUuid(matcher.group(1), "snapshot path");
-        return new RestorePath(uuid, matcher.group(2), matcher.group(3));
+        String fileName = matcher.group(3);
+        try {
+            AnvilFile.parse(fileName);
+        } catch (IllegalArgumentException ex) {
+            throw new IOException("Snapshot path is not restorable: " + relativePath, ex);
+        }
+        return new RestorePath(uuid, matcher.group(2), fileName);
     }
 
     private String canonicalUuid(String value, String description) throws IOException {

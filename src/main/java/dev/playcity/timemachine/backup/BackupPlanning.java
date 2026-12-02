@@ -82,7 +82,7 @@ final class BackupPlanning {
                                 + configuredWorld);
             }
         }
-        if (settings.includedWorlds().isEmpty() && !previousState.baselineRequired()) {
+        if (settings.includedWorlds().isEmpty() && !previousState.entries().isEmpty()) {
             Set<String> selectedIds = targets.stream()
                     .map(BackupTargetWorld::uuid)
                     .collect(Collectors.toSet());

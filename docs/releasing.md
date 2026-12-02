@@ -33,13 +33,17 @@ Public branding must not migrate runtime identity. Before every release, confirm
 
 Changing any item above is a data migration project, not a branding edit.
 
+## bStats registration
+
+TimeMachine uses project ID `35847` under the `tdb` account on the Bukkit / Spigot platform. The registered ID ships in [bstats-id.txt](../src/main/resources/dev/playcity/timemachine/bstats-id.txt). The server-wide opt-out is `enabled: false` in `plugins/bStats/config.yml`. [playcity-timemachine](https://bstats.org/plugin/bukkit/playcity-timemachine/35847)
+
 ## Candidate validation
 
 Run every automated candidate check below, and repeat the disposable-server drill whenever backup, retention, scheduling, or restore behavior changes.
 
 1. Confirm the requirements table and the unsupported cases in `README.md` are accurate for this candidate.
 2. Confirm `CHANGELOG.md`, both READMEs, configuration examples, and CLI help match the candidate.
-3. Run the production build on JDK 25 against the pinned Paper 26.2 build 111 API:
+3. Run the production build on JDK 25 against the pinned Paper 26.3 build 273 API:
 
    ```powershell
    .\gradlew.bat clean build --console=plain
@@ -48,10 +52,10 @@ Run every automated candidate check below, and repeat the disposable-server dril
 4. Confirm the explicit release target resolves and passes independently:
 
    ```powershell
-   .\gradlew.bat clean check "-PjavaVersion=25" "-PreleaseVersion=25" "-PpaperApiVersion=26.2.build.111-stable" --console=plain
+   .\gradlew.bat clean check "-PjavaVersion=25" "-PreleaseVersion=25" "-PpaperApiVersion=26.3.build.273-stable" --console=plain
    ```
 
-5. When backup, retention, scheduling, or restore behavior changes, test the candidate on a disposable Paper 26.2 build 111 server. Exercise first start, rejected reload, FULL and incremental backup, no-change backup, automatic unfiltered FULL promotion after a world-layout change, filtered layout-migration rejection, `status`, `doctor`, history, reconcile, verification, prune preview, shutdown during a copy, and an offline export/restore drill covering the `<world-root>/dimensions/<namespace>/<dimension>` layout.
+5. When backup, retention, scheduling, or restore behavior changes, test the candidate on disposable Paper 26.2 build 111 and 26.3 build 273 servers. Exercise first start, rejected reload, FULL and incremental backup, no-change backup, automatic unfiltered FULL promotion after a world-layout change, filtered layout-migration rejection, `status`, `doctor`, history, reconcile, verification, prune preview, shutdown during a copy, and an offline export/restore drill covering the `<world-root>/dimensions/<namespace>/<dimension>` layout.
 6. Run the candidate JAR directly and exercise `--help`, `restore list`, `restore verify`, and `restore export` against disposable data.
 7. Inspect the final JAR:
 
@@ -72,7 +76,7 @@ Run every automated candidate check below, and repeat the disposable-server dril
 - GitHub project and release headings use `TimeMachine`; the repository slug may be `timemachine-minecraft-plugin`. Creator attribution is `by PLAYCITY BLOCK` in copy, not prepended to the title.
 - Modrinth title, description, slug, supported Paper versions, Java requirement, and limitations match the README.
 - Modrinth environment is server-required/client-unsupported, loader is Paper, and no external dependency is required.
-- Set `Contains AI-generated content` to yes and `External system interactions` to yes; keep advertising, paid features, telemetry, derivative content, photosensitivity warning, and archived project set to no.
+- Set `Contains AI-generated content` and `External system interactions` to yes. Set `Telemetry` to yes. Keep advertising, paid features, derivative content, photosensitivity warning, and archived project set to no.
 - Do not upload `assets/timemachine-icon.png`, `assets/timemachine-cover.png`, or any other AI-generated or AI-derived image to Modrinth. Leave media empty until an eligible human-created asset or genuine server screenshot is available.
 - Release notes clearly state that this is a region-data backup, not a complete server backup.
 - Recovery instructions lead with the offline export workflow and require a fully stopped server.

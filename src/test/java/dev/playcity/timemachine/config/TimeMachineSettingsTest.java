@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 
 class TimeMachineSettingsTest {
     @Test
+    void rejectsMalformedPinsInsteadOfDroppingProtection() {
+        assertThrows(IllegalArgumentException.class, () -> TimeMachineSettings.normalizePinnedSnapshots("2026/s1"));
+        assertThrows(IllegalArgumentException.class, () -> TimeMachineSettings.normalizePinnedSnapshots(List.of(12)));
+        assertThrows(IllegalArgumentException.class, () -> TimeMachineSettings.normalizePinnedSnapshots(List.of(" ")));
+        assertEquals(List.of("2026/s1"), TimeMachineSettings.normalizePinnedSnapshots(List.of("2026/s1", "2026/s1")));
+    }
+
+    @Test
+    void rejectsAQuotedBooleanDuringConfigurationLoad() throws Exception {
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        config.loadFromString("schedule:\n  enabled: \"true\"\n");
+        assertThrows(IllegalArgumentException.class, () -> TimeMachineSettings.booleanSetting(config, "schedule.enabled", false));
+        config.loadFromString("schedule:\n  enabled: true\n");
+        assertEquals(true, TimeMachineSettings.booleanSetting(config, "schedule.enabled", false));
+    }
+
+    @Test
     void acceptsSystemAndIanaTimezones() {
         assertEquals(ZoneId.systemDefault(), TimeMachineSettings.parseTimezone("system"));
         assertEquals(ZoneId.of("Asia/Seoul"), TimeMachineSettings.parseTimezone("Asia/Seoul"));
